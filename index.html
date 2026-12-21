@@ -122,10 +122,16 @@
         <label>Episódio <input id="episode-number" type="number" min="1" value="1"></label>
         <button class="secondary-button" id="load-episode">Carregar episódio</button>
       </div>
-      <div class="player-frame-wrap">
-        <iframe id="movie-player" title="Player de vídeo" src="about:blank" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="player-provider-row" aria-label="Escolher serviço de reprodução">
+        <span>Player:</span>
+        <button class="provider-button active" id="provider-myembed" type="button">MyEmbed · Principal</button>
+        <button class="provider-button" id="provider-embedplay" type="button">EmbedPlay · Alternativo</button>
       </div>
-      <p class="player-disclaimer">O vídeo é fornecido por um serviço externo. A disponibilidade, as permissões de reprodução e os controles do player dependem desse serviço.</p>
+      <div class="player-frame-wrap" id="player-frame-wrap">
+        <div class="player-loading" id="player-loading" role="status">Preparando reprodução…</div>
+        <iframe id="movie-player" title="Player de vídeo" src="about:blank" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="eager"></iframe>
+      </div>
+      <p class="player-disclaimer" id="player-status">O vídeo é fornecido por um serviço externo. Se não carregar, tente o player alternativo.</p>
     </section>
   </div>
 

@@ -4,6 +4,9 @@ let currentView = "home";
 let currentItem = null;
 let toastTimer;
 const EMBEDPLAY_BASE = "https://embedplayapi.one";
+const MYEMBED_BASE = "https://myembed.biz";
+let activeProvider = "myembed";
+let playerLoadTimer = null;
 
 function toast(message) {
   const el = $("#toast");
@@ -103,64 +106,86 @@ async function updateFavoriteButton() {
   const saved = await CineStorage.has(currentItem.media_type, currentItem.id);
   $("#favorite-toggle").textContent = saved ? "♥ Remover da minha lista" : "♡ Adicionar à minha lista";
 }
-function buildEmbedUrl(item, season, episode) {
+function buildEmbedUrl(item, season, episode, provider = activeProvider) {
   const id = Number(item?.id);
   if (!Number.isInteger(id) || id <= 0) throw new Error("Não foi possível identificar este título no TMDB.");
-  const type = item.media_type === "tv" ? "tv" : "movie";
-  if (type === "tv") {
+  const isTV = item.media_type === "tv";
+  if (isTV) {
     const s = Number(season);
     const e = Number(episode);
     if (!Number.isInteger(s) || s < 1 || !Number.isInteger(e) || e < 1) {
       throw new Error("Informe uma temporada e um episódio válidos.");
     }
-    return `${EMBEDPLAY_BASE}/embed/${id}/${s}/${e}`;
+    return provider === "myembed"
+      ? `${MYEMBED_BASE}/serie/${id}/${s}/${e}`
+      : `${EMBEDPLAY_BASE}/embed/${id}/${s}/${e}`;
   }
-  return `${EMBEDPLAY_BASE}/embed/${id}`;
+  return provider === "myembed"
+    ? `${MYEMBED_BASE}/filme/${id}`
+    : `${EMBEDPLAY_BASE}/embed/${id}`;
 }
 
-async function checkEmbedAvailability(item, season, episode) {
-  const type = item.media_type === "tv" ? "tv" : "movie";
-  const params = new URLSearchParams({ tmdb: String(item.id), type });
-  if (type === "tv") {
-    params.set("sea", String(season));
-    params.set("epi", String(episode));
-  }
+function setActiveProvider(provider) {
+  activeProvider = provider;
+  $("#provider-myembed").classList.toggle("active", provider === "myembed");
+  $("#provider-embedplay").classList.toggle("active", provider === "embedplay");
+  loadCurrentPlayback();
+}
+
+function loadCurrentPlayback() {
+  if (!currentItem || $("#player-modal").classList.contains("hidden")) return;
   try {
-    const response = await fetch(`${EMBEDPLAY_BASE}/api/status?${params.toString()}`, {
-      headers: { Accept: "application/json" }
+    clearTimeout(playerLoadTimer);
+    const season = $("#season-number").value || 1;
+    const episode = $("#episode-number").value || 1;
+    const frame = $("#movie-player");
+    const loading = $("#player-loading");
+    loading.textContent = `Carregando ${activeProvider === "myembed" ? "MyEmbed" : "EmbedPlay"}…`;
+    loading.classList.remove("hidden");
+    $("#player-status").textContent = "Se o vídeo não iniciar, você pode alternar para o outro serviço.";
+    // Desanexa o documento anterior antes de carregar outro para evitar players simultâneos.
+    frame.src = "about:blank";
+    requestAnimationFrame(() => {
+      frame.src = buildEmbedUrl(currentItem, season, episode, activeProvider);
     });
-    // O formato do JSON de status pode variar; a checagem é informativa.
-    // A decisão final de reprodução é feita pelo próprio player externo.
-    return response.ok;
-  } catch (_) {
-    return false;
-  }
-}
-
-async function startPlayback(season = 1, episode = 1) {
-  if (!currentItem) return;
-  try {
-    const url = buildEmbedUrl(currentItem, season, episode);
-    const isTV = currentItem.media_type === "tv";
-    $("#player-title").textContent = currentItem.title || currentItem.name || "Assistindo";
-    $("#episode-controls").classList.toggle("hidden", !isTV);
-    $("#season-number").value = season;
-    $("#episode-number").value = episode;
-    $("#movie-player").src = "about:blank";
-    $("#player-modal").classList.remove("hidden");
-    const available = await checkEmbedAvailability(currentItem, season, episode);
-    if (!available) toast("Não foi possível confirmar a disponibilidade; tentando abrir o player.");
-    // O iframe carrega somente a URL de incorporação documentada pelo provedor.
-    $("#movie-player").src = url;
+    playerLoadTimer = setTimeout(() => {
+      loading.textContent = "O player está demorando para responder. Tente o serviço alternativo.";
+      $("#player-status").textContent = "A conexão e a reprodução dependem do provedor externo; o CineHub não controla o tempo de carregamento.";
+    }, 15000);
   } catch (error) {
     toast(error.message);
   }
 }
 
+function startPlayback(season = 1, episode = 1) {
+  if (!currentItem) return;
+  const isTV = currentItem.media_type === "tv";
+  $("#player-title").textContent = currentItem.title || currentItem.name || "Assistindo";
+  $("#episode-controls").classList.toggle("hidden", !isTV);
+  $("#season-number").value = season;
+  $("#episode-number").value = episode;
+  activeProvider = "myembed";
+  $("#provider-myembed").classList.add("active");
+  $("#provider-embedplay").classList.remove("active");
+  $("#player-modal").classList.remove("hidden");
+  loadCurrentPlayback();
+}
+
 function closePlayer() {
-  $("#movie-player").src = "about:blank";
+  clearTimeout(playerLoadTimer);
+  const frame = $("#movie-player");
+  frame.src = "about:blank";
+  $("#player-loading").classList.remove("hidden");
+  $("#player-loading").textContent = "Preparando reprodução…";
   $("#player-modal").classList.add("hidden");
 }
+
+$("#movie-player").addEventListener("load", () => {
+  if ($("#movie-player").src !== "about:blank") {
+    clearTimeout(playerLoadTimer);
+    $("#player-loading").classList.add("hidden");
+  }
+});
 
 async function toggleFavorite() {
   if (!currentItem) return;
@@ -218,6 +243,8 @@ $("#remove-key").addEventListener("click", () => {
 $("#favorite-toggle").addEventListener("click", toggleFavorite);
 $("#play-button").addEventListener("click", () => startPlayback(1, 1));
 $("#close-player").addEventListener("click", closePlayer);
+$("#provider-myembed").addEventListener("click", () => setActiveProvider("myembed"));
+$("#provider-embedplay").addEventListener("click", () => setActiveProvider("embedplay"));
 $("#player-modal").addEventListener("click", event => {
   if (event.target === $("#player-modal")) closePlayer();
 });
