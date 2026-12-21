@@ -24,7 +24,17 @@ const TMDB = (() => {
       headers.Authorization = `Bearer ${credential}`;
     }
 
-    const response = await fetch(url, { headers });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    let response;
+    try {
+      response = await fetch(url, { headers, signal: controller.signal });
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("O TMDB demorou demais para responder. Verifique sua conexão e tente novamente.");
+      throw new Error("Não foi possível conectar ao TMDB. Verifique sua internet e tente novamente.");
+    } finally {
+      clearTimeout(timeoutId);
+    }
     if (!response.ok) {
       if (response.status === 401) throw new Error("Credencial inválida. Confira se copiou a API Key v3 ou o Read Access Token v4 corretamente no TMDB.");
       if (response.status === 403) throw new Error("Acesso negado pelo TMDB (403). Confira se sua credencial está ativa e se a API está habilitada.");
@@ -39,8 +49,9 @@ const TMDB = (() => {
   const discoverMovies = () => request("/movie/top_rated?language=pt-BR&page=1");
   const search = query => request(`/search/multi?query=${encodeURIComponent(query)}&language=pt-BR&page=1&include_adult=false`);
   const details = (type, id) => request(`/${type}/${id}?language=pt-BR`);
+  const watchProviders = (type, id) => request(`/${type}/${id}/watch/providers`);
   const poster = path => path ? `${IMAGE}w500${path}` : "";
   const backdrop = path => path ? `${IMAGE}w1280${path}` : "";
 
-  return { popularMovies, popularTV, discoverMovies, search, details, poster, backdrop };
+  return { popularMovies, popularTV, discoverMovies, search, details, watchProviders, poster, backdrop };
 })();

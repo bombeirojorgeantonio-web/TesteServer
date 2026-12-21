@@ -3,10 +3,7 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 let currentView = "home";
 let currentItem = null;
 let toastTimer;
-const EMBEDPLAY_BASE = "https://embedplayapi.one";
-const MYEMBED_BASE = "https://myembed.biz";
-let activeProvider = "myembed";
-let playerLoadTimer = null;
+
 
 function toast(message) {
   const el = $("#toast");
@@ -98,7 +95,7 @@ async function openDetails(item) {
   $("#details-overview").textContent = item.overview || "Não há sinopse disponível.";
   $("#details-backdrop").style.backgroundImage = item.backdrop_path ? `linear-gradient(0deg,#15181f,transparent),url("${TMDB.backdrop(item.backdrop_path)}")` : "linear-gradient(135deg,#293344,#15181f)";
   updateFavoriteButton();
-  $("#play-button").textContent = type === "tv" ? "▶ Assistir episódio" : "▶ Assistir agora";
+  $("#play-button").textContent = "▶ Onde assistir";
   $("#details-modal").classList.remove("hidden");
 }
 async function updateFavoriteButton() {
@@ -106,86 +103,74 @@ async function updateFavoriteButton() {
   const saved = await CineStorage.has(currentItem.media_type, currentItem.id);
   $("#favorite-toggle").textContent = saved ? "♥ Remover da minha lista" : "♡ Adicionar à minha lista";
 }
-function buildEmbedUrl(item, season, episode, provider = activeProvider) {
-  const id = Number(item?.id);
-  if (!Number.isInteger(id) || id <= 0) throw new Error("Não foi possível identificar este título no TMDB.");
-  const isTV = item.media_type === "tv";
-  if (isTV) {
-    const s = Number(season);
-    const e = Number(episode);
-    if (!Number.isInteger(s) || s < 1 || !Number.isInteger(e) || e < 1) {
-      throw new Error("Informe uma temporada e um episódio válidos.");
-    }
-    return provider === "myembed"
-      ? `${MYEMBED_BASE}/serie/${id}/${s}/${e}`
-      : `${EMBEDPLAY_BASE}/embed/${id}/${s}/${e}`;
-  }
-  return provider === "myembed"
-    ? `${MYEMBED_BASE}/filme/${id}`
-    : `${EMBEDPLAY_BASE}/embed/${id}`;
-}
-
-function setActiveProvider(provider) {
-  activeProvider = provider;
-  $("#provider-myembed").classList.toggle("active", provider === "myembed");
-  $("#provider-embedplay").classList.toggle("active", provider === "embedplay");
-  loadCurrentPlayback();
-}
-
-function loadCurrentPlayback() {
-  if (!currentItem || $("#player-modal").classList.contains("hidden")) return;
-  try {
-    clearTimeout(playerLoadTimer);
-    const season = $("#season-number").value || 1;
-    const episode = $("#episode-number").value || 1;
-    const frame = $("#movie-player");
-    const loading = $("#player-loading");
-    loading.textContent = `Carregando ${activeProvider === "myembed" ? "MyEmbed" : "EmbedPlay"}…`;
-    loading.classList.remove("hidden");
-    $("#player-status").textContent = "Se o vídeo não iniciar, você pode alternar para o outro serviço.";
-    // Desanexa o documento anterior antes de carregar outro para evitar players simultâneos.
-    frame.src = "about:blank";
-    requestAnimationFrame(() => {
-      frame.src = buildEmbedUrl(currentItem, season, episode, activeProvider);
-    });
-    playerLoadTimer = setTimeout(() => {
-      loading.textContent = "O player está demorando para responder. Tente o serviço alternativo.";
-      $("#player-status").textContent = "A conexão e a reprodução dependem do provedor externo; o CineHub não controla o tempo de carregamento.";
-    }, 15000);
-  } catch (error) {
-    toast(error.message);
-  }
-}
-
-function startPlayback(season = 1, episode = 1) {
+async function startPlayback() {
   if (!currentItem) return;
   const isTV = currentItem.media_type === "tv";
-  $("#player-title").textContent = currentItem.title || currentItem.name || "Assistindo";
-  $("#episode-controls").classList.toggle("hidden", !isTV);
-  $("#season-number").value = season;
-  $("#episode-number").value = episode;
-  activeProvider = "myembed";
-  $("#provider-myembed").classList.add("active");
-  $("#provider-embedplay").classList.remove("active");
+  const type = isTV ? "tv" : "movie";
+  $("#player-title").textContent = currentItem.title || currentItem.name || "Onde assistir";
+  $("#watch-options").replaceChildren();
+  $("#watch-loading").classList.remove("hidden");
+  $("#watch-loading").textContent = "Consultando serviços disponíveis no Brasil…";
+  $("#player-status").textContent = "";
   $("#player-modal").classList.remove("hidden");
-  loadCurrentPlayback();
+  try {
+    const data = await TMDB.watchProviders(type, currentItem.id);
+    const country = data.results?.BR;
+    $("#watch-loading").classList.add("hidden");
+    if (!country) {
+      $("#watch-loading").textContent = "O TMDB não encontrou opções de disponibilidade no Brasil para este título.";
+      $("#watch-loading").classList.remove("hidden");
+      return;
+    }
+    const groups = [
+      ["Assinatura", country.flatrate],
+      ["Gratuito / com anúncios", country.free],
+      ["Aluguel", country.rent],
+      ["Compra", country.buy]
+    ];
+    let count = 0;
+    for (const [label, providers] of groups) {
+      if (!providers?.length) continue;
+      const section = document.createElement("section");
+      section.className = "watch-group";
+      const heading = document.createElement("h3");
+      heading.textContent = label;
+      section.appendChild(heading);
+      const list = document.createElement("div");
+      list.className = "watch-provider-list";
+      providers.forEach(provider => {
+        const link = document.createElement("a");
+        link.className = "watch-provider";
+        link.href = country.link;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        const name = document.createElement("span");
+        name.textContent = provider.provider_name;
+        const action = document.createElement("small");
+        action.textContent = "Abrir serviço ↗";
+        link.append(name, action);
+        list.appendChild(link);
+        count++;
+      });
+      section.appendChild(list);
+      $("#watch-options").appendChild(section);
+    }
+    if (!count) {
+      $("#watch-loading").textContent = "Nenhum serviço de assinatura, aluguel ou compra foi listado no Brasil para este título.";
+      $("#watch-loading").classList.remove("hidden");
+    } else {
+      $("#player-status").textContent = "A disponibilidade pode mudar. O link abre a página oficial de disponibilidade do TMDB para você escolher o serviço.";
+    }
+  } catch (error) {
+    $("#watch-loading").textContent = error.message;
+    $("#watch-loading").classList.remove("hidden");
+  }
 }
 
 function closePlayer() {
-  clearTimeout(playerLoadTimer);
-  const frame = $("#movie-player");
-  frame.src = "about:blank";
-  $("#player-loading").classList.remove("hidden");
-  $("#player-loading").textContent = "Preparando reprodução…";
   $("#player-modal").classList.add("hidden");
+  $("#watch-options").replaceChildren();
 }
-
-$("#movie-player").addEventListener("load", () => {
-  if ($("#movie-player").src !== "about:blank") {
-    clearTimeout(playerLoadTimer);
-    $("#player-loading").classList.add("hidden");
-  }
-});
 
 async function toggleFavorite() {
   if (!currentItem) return;
@@ -241,14 +226,11 @@ $("#remove-key").addEventListener("click", () => {
   setView("home");
 });
 $("#favorite-toggle").addEventListener("click", toggleFavorite);
-$("#play-button").addEventListener("click", () => startPlayback(1, 1));
+$("#play-button").addEventListener("click", startPlayback);
 $("#close-player").addEventListener("click", closePlayer);
-$("#provider-myembed").addEventListener("click", () => setActiveProvider("myembed"));
-$("#provider-embedplay").addEventListener("click", () => setActiveProvider("embedplay"));
 $("#player-modal").addEventListener("click", event => {
   if (event.target === $("#player-modal")) closePlayer();
 });
-$("#load-episode").addEventListener("click", () => startPlayback($("#season-number").value, $("#episode-number").value));
 $("#search-form").addEventListener("submit", event => {
   event.preventDefault();
   doSearch($("#search-input").value);
