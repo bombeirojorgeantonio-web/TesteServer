@@ -210,11 +210,19 @@
   async function fetchChannelData(params) {
     const url = new URL(CHANNEL_API);
     Object.entries({...params, format:"json"}).forEach(([k,v]) => url.searchParams.set(k,v));
-    const response = await fetch(url.href, {headers:{Accept:"application/json"}});
-    if (!response.ok) throw new Error(`A API respondeu com HTTP ${response.status}.`);
-    const data = await response.json();
-    if (data?.error) throw new Error(data.message || data.error);
-    return data;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    try {
+      const response = await fetch(url.href, {headers:{Accept:"application/json"}, signal:controller.signal, cache:"no-store"});
+      if (!response.ok) throw new Error(`A API respondeu com HTTP ${response.status}.`);
+      const data = await response.json();
+      if (data?.error) throw new Error(data.message || data.error);
+      return data;
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("A API demorou mais de 12 segundos para responder. Tente novamente.");
+      if (error instanceof TypeError) throw new Error("O navegador não conseguiu acessar a API. Verifique a conexão ou se o servidor permite consultas externas (CORS).");
+      throw error;
+    } finally { clearTimeout(timeout); }
   }
   function renderChannelCategories() {
     const node = $("#channel-categories");
@@ -243,15 +251,15 @@
       return `<button class="channel-card" type="button" data-channel-index="${channelState.items.indexOf(item)}">${image}<span class="channel-info"><span class="channel-name">${escapeHTML(name)}</span><span class="channel-meta">${escapeHTML(cats)}</span></span><span class="channel-play" aria-hidden="true">▶</span></button>`;
     }).join("");
   }
-  async function loadChannels() {
+  async function loadChannels(searchTerm = "") {
     const node = $("#channel-grid");
-    node.innerHTML = `<div class="empty-state">Carregando canais do SuperFlixAPI...</div>`;
+    node.innerHTML = `<div class="empty-state"><span class="spinner"></span><p>Carregando canais do SuperFlixAPI...</p></div>`;
     try {
-      const [channelPayload, categoryPayload] = await Promise.all([
-        fetchChannelData({category:"canais"}),
-        fetchChannelData({category:"channel_categories"}).catch(() => [])
-      ]);
-      channelState.items = asArray(channelPayload);
+      const channelPayload = await fetchChannelData({category:"canais", ...(searchTerm ? {q:searchTerm} : {})});
+      const channelRows = asArray(channelPayload);
+      // Busca categorias em paralelo, sem impedir a lista de canais de aparecer.
+      const categoryPayload = await fetchChannelData({category:"channel_categories"}).catch(() => []);
+      channelState.items = channelRows;
       channelState.categories = asArray(categoryPayload);
       if (!channelState.categories.length) {
         channelState.categories = [...new Set(channelState.items.flatMap(channelCategories))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
@@ -259,7 +267,10 @@
       renderChannelCategories(); renderChannels();
       if (!channelState.items.length) node.innerHTML = `<div class="empty-state">A API não retornou canais neste momento. <a href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Consultar lista no SuperFlix</a>.</div>`;
     } catch (error) {
-      node.innerHTML = `<div class="empty-state">Não foi possível carregar a lista automaticamente: ${escapeHTML(error.message)}. Isso pode ocorrer se o navegador bloquear a consulta entre domínios (CORS). <a href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Abrir canais no SuperFlix</a>.</div>`;
+      console.error("VAGABS TV ao vivo:", error);
+      node.innerHTML = `<div class="empty-state"><strong>Não foi possível carregar os canais.</strong><p>${escapeHTML(error.message)}</p><button class="button button-primary" id="retry-channels" type="button">Tentar novamente</button> <a class="text-button" href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Abrir lista oficial ↗</a></div>`;
+      const retry = $("#retry-channels");
+      if (retry) retry.addEventListener("click", () => loadChannels(channelState.query));
     }
   }
   function playChannel(item) {
@@ -298,7 +309,7 @@
     $("#search-form").addEventListener("submit", e => { e.preventDefault(); search($("#search-input").value); });
     $("#clear-search").onclick = () => { $("#search-results-section").classList.add("hidden"); $("#search-input").value = ""; };
     $("#hero-explore").onclick = () => $("#filmes").scrollIntoView({behavior:"smooth"});
-    $("#channel-search-form").addEventListener("submit", e => { e.preventDefault(); channelState.query = $("#channel-search-input").value.trim(); renderChannels(); });
+    $("#channel-search-form").addEventListener("submit", e => { e.preventDefault(); channelState.query = $("#channel-search-input").value.trim(); loadChannels(channelState.query); });
     $("#channel-categories").addEventListener("click", e => { const btn=e.target.closest("[data-category]"); if (!btn) return; channelState.activeCategory=btn.dataset.category; renderChannelCategories(); renderChannels(); });
     $("#channel-grid").addEventListener("click", e => { const btn=e.target.closest("[data-channel-index]"); if (!btn) return; const item=channelState.items[Number(btn.dataset.channelIndex)]; if (item) playChannel(item); });
     document.addEventListener("click", e => {
@@ -319,10 +330,22 @@
     detailsDialog.addEventListener("close", () => { $("#details-content").innerHTML = ""; });
   }
   function init() {
-    TMDB.setKey(Store.getKey());
-    initSettings(); initEvents(); loadChannels();
-    if (TMDB.hasKey()) loadHome();
-    else setTimeout(() => { $("#settings-open").classList.add("attention"); }, 200);
+    // A TV ao vivo não depende da chave nem da inicialização do TMDB.
+    loadChannels();
+    try {
+      TMDB.setKey(Store.getKey());
+      initSettings();
+      if (TMDB.hasKey()) loadHome();
+      else setTimeout(() => { $("#settings-open").classList.add("attention"); }, 200);
+    } catch (error) {
+      console.error("VAGABS inicialização do catálogo:", error);
+      const status = $("#channel-grid");
+      if (status && status.textContent.includes("Carregando canais")) {
+        status.innerHTML = `<div class="empty-state">O catálogo não iniciou corretamente, mas a TV ao vivo continuará tentando carregar. Confira se os arquivos js/tmdb.js e js/storage.js estão na pasta correta.</div>`;
+      }
+    }
+    try { initEvents(); } catch (error) { console.error("VAGABS eventos:", error); }
   }
-  document.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
+  else init();
 })();
