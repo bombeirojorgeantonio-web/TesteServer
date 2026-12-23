@@ -1,132 +1,119 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#08090c">
-  <meta name="description" content="CineHub — sua biblioteca pessoal de filmes e séries.">
-  <title>CineHub</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d12">
+  <meta name="description" content="VAGABS — descubra filmes e séries.">
+  <title>VAGABS — Cinema e séries</title>
+  <link rel="preconnect" href="https://image.tmdb.org">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="#" aria-label="CineHub início"><span class="brand-mark">C</span><span>CINEHUB</span></a>
-    <p class="nav-label">MENU</p>
-    <nav class="nav">
-      <button class="nav-link active" data-view="home"><span>⌂</span> Início</button>
-      <button class="nav-link" data-view="movies"><span>▣</span> Filmes</button>
-      <button class="nav-link" data-view="tv"><span>▤</span> Séries</button>
-      <button class="nav-link" data-view="favorites"><span>♡</span> Minha lista</button>
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="VAGABS início">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2c.7.4.7 1.4 0 1.8l-9.1 5.2c-.7.4-1.6-.1-1.6-.9V5.8Z"/></svg></span>
+      <span>VAGABS</span>
+    </a>
+    <nav class="main-nav" aria-label="Navegação principal">
+      <a class="active" href="#inicio">Início</a>
+      <a href="#filmes">Filmes</a>
+      <a href="#series">Séries</a>
+      <a href="#minha-lista">Minha lista</a>
     </nav>
-    <div class="sidebar-bottom">
-      <button class="nav-link" id="settings-button"><span>⚙</span> Configurações</button>
-      <p class="side-note">Sua coleção. Do seu jeito.</p>
+    <div class="header-actions">
+      <form id="search-form" class="search-form" role="search">
+        <input id="search-input" type="search" placeholder="Buscar filmes e séries" aria-label="Buscar filmes e séries">
+        <button class="icon-button" aria-label="Pesquisar" type="submit"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+      </form>
+      <button class="icon-button" id="settings-open" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8-.2 1.7 1.7 0 0 0-1 1.5v.2h-3.6v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.2l-.2.1-1.8-3.1.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H5v-3.6h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8.2 1.7 1.7 0 0 0 1-1.5V3h3.6v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.2l.2-.1 1.8 3.1-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v3.6h-.2a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
     </div>
-  </aside>
+  </header>
 
-  <main class="main">
-    <header class="topbar">
-      <div class="mobile-brand"><span class="brand-mark">C</span> CINEHUB</div>
-      <div class="breadcrumbs" id="page-label">Descobrir</div>
-      <div class="top-actions">
-        <form id="search-form" class="search">
-          <span>⌕</span>
-          <input id="search-input" type="search" placeholder="Buscar filmes e séries..." autocomplete="off">
-          <kbd>ENTER</kbd>
-        </form>
-        <button class="icon-button" id="top-settings" aria-label="Configurações">⚙</button>
-      </div>
-    </header>
-
+  <main id="inicio">
     <section id="hero" class="hero">
-      <div class="hero-content">
-        <p class="eyebrow">SEU PRÓXIMO FAVORITO ESTÁ AQUI</p>
-        <h1>Histórias que<br>merecem ser vistas.</h1>
-        <p class="hero-copy">Explore filmes e séries, descubra novidades e organize tudo em um só lugar.</p>
-        <button class="primary-button" id="explore-button">Explorar catálogo <span>→</span></button>
-      </div>
       <div class="hero-shade"></div>
-      <div class="hero-orb"></div>
-    </section>
-
-    <section id="notice" class="notice">
-      <div><strong>Conecte sua conta do TMDB</strong><p>Adicione sua chave da API nas configurações para carregar o catálogo.</p></div>
-      <button class="secondary-button" id="notice-settings">Configurar API</button>
-    </section>
-
-    <section id="search-results" class="content-section hidden">
-      <div class="section-heading"><div><p class="eyebrow">RESULTADOS</p><h2 id="search-title">Pesquisa</h2></div></div>
-      <div class="poster-grid" id="results-grid"></div>
-    </section>
-
-    <section id="home-content" class="content-section">
-      <div class="section-heading"><div><p class="eyebrow">PARA DESCOBRIR</p><h2>Filmes populares</h2></div><button class="text-button" data-view="movies">Ver todos →</button></div>
-      <div class="poster-row" id="popular-movies"></div>
-      <div class="section-heading section-heading-spaced"><div><p class="eyebrow">MARATONAR</p><h2>Séries em destaque</h2></div><button class="text-button" data-view="tv">Ver todas →</button></div>
-      <div class="poster-row" id="popular-tv"></div>
-    </section>
-
-    <section id="catalog-content" class="content-section hidden">
-      <div class="section-heading"><div><p class="eyebrow">CATÁLOGO</p><h2 id="catalog-title">Filmes</h2></div></div>
-      <div class="poster-grid" id="catalog-grid"></div>
-    </section>
-
-    <section id="favorites-content" class="content-section hidden">
-      <div class="section-heading"><div><p class="eyebrow">SUA COLEÇÃO</p><h2>Minha lista</h2></div></div>
-      <div class="poster-grid" id="favorites-grid"></div>
-      <p class="empty-state hidden" id="favorites-empty">Sua lista está vazia. Abra um título e toque no coração para salvá-lo aqui.</p>
-    </section>
-
-    <footer class="footer">CineHub <span>•</span> Projeto pessoal não afiliado à Apple ou ao TMDB.</footer>
-  </main>
-
-  <div class="modal-backdrop hidden" id="settings-modal">
-    <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-      <button class="close-button" data-close="settings-modal" aria-label="Fechar">×</button>
-      <p class="eyebrow">PERSONALIZE SUA EXPERIÊNCIA</p>
-      <h2 id="settings-title">Configurações</h2>
-      <p class="modal-description">Insira sua API Key v3 ou seu API Read Access Token v4. O CineHub identifica o formato automaticamente. A credencial ficará salva somente neste navegador.</p>
-      <label for="api-key">Chave ou token do TMDB</label>
-      <input id="api-key" class="text-input" type="password" placeholder="Cole sua API Key v3 ou token v4" autocomplete="off">
-      <div class="settings-actions"><button class="secondary-button" id="remove-key">Remover chave</button><button class="primary-button" id="save-key">Salvar chave</button></div>
-      <p class="security-note">Privacidade: a chave é armazenada no armazenamento local do navegador e usada para fazer chamadas diretamente ao TMDB. Ela não é enviada a um servidor do CineHub. Pessoas com acesso ao seu navegador podem inspecioná-la. Não use um computador compartilhado.</p>
-      <a class="help-link" href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Onde encontro minha chave no TMDB? ↗</a>
-    </section>
-  </div>
-
-  <div class="modal-backdrop hidden" id="details-modal">
-    <section class="modal details-modal" role="dialog" aria-modal="true" aria-labelledby="details-title">
-      <button class="close-button light-close" data-close="details-modal" aria-label="Fechar">×</button>
-      <div id="details-backdrop" class="details-backdrop"></div>
-      <div class="details-body">
-        <p class="eyebrow" id="details-type">DETALHES</p>
-        <h2 id="details-title"></h2>
-        <p class="details-meta" id="details-meta"></p>
-        <p class="details-overview" id="details-overview"></p>
-        <div class="details-actions">
-          <button class="primary-button" id="play-button">▶ Assistir agora</button>
-          <button class="secondary-button" id="favorite-toggle">♡ Adicionar à minha lista</button>
+      <div class="hero-content">
+        <span class="eyebrow"><span class="live-dot"></span> DESTAQUE VAGABS</span>
+        <p class="hero-kicker" id="hero-kicker">UMA EXPERIÊNCIA DE CINEMA</p>
+        <h1 id="hero-title">Descubra sua próxima história.</h1>
+        <p id="hero-overview" class="hero-overview">Configure sua chave TMDB para explorar filmes e séries.</p>
+        <div class="hero-meta" id="hero-meta"></div>
+        <div class="hero-buttons">
+          <button class="button button-primary" id="hero-details" disabled>＋ Ver detalhes</button>
+          <button class="button button-ghost" id="hero-explore">Explorar catálogo</button>
         </div>
       </div>
+      <div class="hero-pagination" id="hero-pagination"></div>
     </section>
-  </div>
 
-  <div class="modal-backdrop hidden" id="player-modal">
-    <section class="modal player-modal" role="dialog" aria-modal="true" aria-labelledby="player-title">
-      <div class="player-heading">
-        <div><p class="eyebrow">ONDE ASSISTIR</p><h2 id="player-title">Disponibilidade no Brasil</h2></div>
-        <button class="close-button" id="close-player" aria-label="Fechar">×</button>
-      </div>
-      <p class="player-disclaimer">O CineHub procura opções oficiais de streaming, aluguel e compra informadas pelo TMDB. A reprodução acontece no serviço escolhido.</p>
-      <div id="watch-loading" class="watch-message">Consultando serviços disponíveis…</div>
-      <div id="watch-options" class="watch-options"></div>
-      <p id="player-status" class="player-disclaimer"></p>
+    <section id="search-results-section" class="content-section hidden">
+      <div class="section-heading"><div><p class="section-kicker">RESULTADOS</p><h2 id="search-heading">Pesquisa</h2></div><button class="text-button" id="clear-search">Limpar</button></div>
+      <div class="poster-grid" id="search-results"></div>
     </section>
-  </div>
 
-  <div class="toast hidden" id="toast" role="status"></div>
-  <script src="js/storage.js"></script>
+    <section id="continue-section" class="content-section hidden">
+      <div class="section-heading"><div><p class="section-kicker">RETOME DE ONDE PAROU</p><h2>Continue assistindo</h2></div></div>
+      <div class="poster-row" id="continue-row"></div>
+    </section>
+
+    <section id="filmes" class="content-section">
+      <div class="section-heading"><div><p class="section-kicker">ESCOLHAS PARA VOCÊ</p><h2>Filmes em alta</h2></div><a class="text-button" href="#catalogo-filmes">Ver catálogo</a></div>
+      <div class="poster-row" id="movie-row"><div class="empty-state">Configure sua chave TMDB para carregar o catálogo.</div></div>
+    </section>
+
+    <section id="series" class="content-section">
+      <div class="section-heading"><div><p class="section-kicker">MARATONAR É UMA ARTE</p><h2>Séries populares</h2></div><a class="text-button" href="#catalogo-series">Ver catálogo</a></div>
+      <div class="poster-row" id="series-row"><div class="empty-state">As séries populares aparecerão aqui.</div></div>
+    </section>
+
+    <section id="minha-lista" class="content-section">
+      <div class="section-heading"><div><p class="section-kicker">GUARDADOS POR VOCÊ</p><h2>Minha lista</h2></div></div>
+      <div class="poster-row" id="favorites-row"><div class="empty-state">Sua lista ainda está vazia. Adicione filmes ou séries aos favoritos.</div></div>
+    </section>
+
+    <section id="catalogo-filmes" class="content-section">
+      <div class="section-heading"><div><p class="section-kicker">DESCUBRA MAIS</p><h2>Explore filmes</h2></div></div>
+      <div class="poster-grid" id="movie-grid"></div>
+    </section>
+    <section id="catalogo-series" class="content-section">
+      <div class="section-heading"><div><p class="section-kicker">NOVAS HISTÓRIAS</p><h2>Explore séries</h2></div></div>
+      <div class="poster-grid" id="series-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer"><a class="brand footer-brand" href="#inicio"><span class="brand-mark"><svg viewBox="0 0 24 24"><path d="M8 5.8c0-.8.9-1.3 1.6-.9l9.1 5.2c.7.4.7 1.4 0 1.8l-9.1 5.2c-.7.4-1.6-.1-1.6-.9V5.8Z"/></svg></span><span>VAGABS</span></a><p>Descubra. Escolha. Aproveite.</p><small>Catálogo informativo alimentado pelo TMDB. VAGABS não é afiliado ao TMDB.</small></footer>
+
+  <dialog id="settings-dialog" class="dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Fechar">×</button></form>
+    <p class="section-kicker">PERSONALIZE SUA EXPERIÊNCIA</p><h2>Configurações</h2>
+    <label class="field-label" for="tmdb-key">Chave API do TMDB (v3)</label>
+    <input id="tmdb-key" class="text-input" type="password" autocomplete="off" placeholder="Cole sua chave API aqui">
+    <p class="field-help">A chave é salva somente neste navegador. Em um site público, uma chave usada no frontend pode ser vista nas ferramentas do navegador. Não use aqui um token privado.</p>
+    <div class="dialog-actions"><button class="button button-ghost" id="settings-cancel" type="button">Cancelar</button><button class="button button-primary" id="settings-save" type="button">Salvar chave</button></div>
+    <p id="settings-status" class="status-message" role="status"></p>
+  </dialog>
+
+  <dialog id="details-dialog" class="dialog details-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Fechar">×</button></form>
+    <div id="details-content"></div>
+  </dialog>
+
+  <dialog id="player-dialog" class="dialog player-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Fechar player">×</button></form>
+    <div class="player-heading"><div><p class="section-kicker">VAGABS PLAYER</p><h2 id="player-title">Reproduzindo</h2></div><a class="player-source" id="player-open-external" href="https://superflixapi.my/" target="_blank" rel="noopener noreferrer">ABRIR EM NOVA ABA ↗</a></div>
+    <div id="series-controls" class="series-controls hidden">
+      <label>Temporada <select id="season-select"></select></label>
+      <label>Episódio <select id="episode-select"></select></label>
+      <button id="load-episode" class="button button-primary">Carregar episódio</button>
+    </div>
+    <div class="iframe-wrap" id="iframe-wrap"><div class="player-placeholder"><span class="spinner"></span><p>Preparando reprodução...</p></div></div>
+    <p class="player-note">Player integrado via SuperFlixAPI. A disponibilidade do título depende do catálogo e do serviço externo. Se não carregar, tente abrir em uma nova aba.</p>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="js/tmdb.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
