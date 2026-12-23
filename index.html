@@ -19,6 +19,7 @@
       <a class="active" href="#inicio">Início</a>
       <a href="#filmes">Filmes</a>
       <a href="#series">Séries</a>
+      <a href="#tv-ao-vivo">TV ao vivo</a>
       <a href="#minha-lista">Minha lista</a>
     </nav>
     <div class="header-actions">
@@ -67,6 +68,16 @@
       <div class="poster-row" id="series-row"><div class="empty-state">As séries populares aparecerão aqui.</div></div>
     </section>
 
+    <section id="tv-ao-vivo" class="content-section live-tv-section">
+      <div class="section-heading"><div><p class="section-kicker"><span class="live-dot inline-dot"></span> TRANSMISSÕES AO VIVO</p><h2>TV ao vivo</h2></div><a class="text-button" href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Ver no SuperFlix ↗</a></div>
+      <div class="channel-toolbar">
+        <form id="channel-search-form" class="channel-search"><input id="channel-search-input" type="search" placeholder="Buscar canal..." aria-label="Buscar canal"><button class="button button-primary" type="submit">Buscar</button></form>
+        <div id="channel-categories" class="channel-categories" aria-label="Categorias de canais"><button class="category-chip active" data-category="all">Todos</button></div>
+      </div>
+      <div id="channel-grid" class="channel-grid"><div class="empty-state">Carregando canais disponíveis...</div></div>
+      <p class="player-note">Os canais e seus links são fornecidos pelo SuperFlixAPI. A disponibilidade e os direitos de transmissão são de responsabilidade dos respectivos provedores.</p>
+    </section>
+
     <section id="minha-lista" class="content-section">
       <div class="section-heading"><div><p class="section-kicker">GUARDADOS POR VOCÊ</p><h2>Minha lista</h2></div></div>
       <div class="poster-row" id="favorites-row"><div class="empty-state">Sua lista ainda está vazia. Adicione filmes ou séries aos favoritos.</div></div>
@@ -109,6 +120,13 @@
     </div>
     <div class="iframe-wrap" id="iframe-wrap"><div class="player-placeholder"><span class="spinner"></span><p>Preparando reprodução...</p></div></div>
     <p class="player-note">Player integrado via SuperFlixAPI. A disponibilidade do título depende do catálogo e do serviço externo. Se não carregar, tente abrir em uma nova aba.</p>
+  </dialog>
+
+  <dialog id="channel-player-dialog" class="dialog player-dialog channel-player-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Fechar canal">×</button></form>
+    <div class="player-heading"><div><p class="section-kicker"><span class="live-dot inline-dot"></span> TRANSMISSÃO AO VIVO</p><h2 id="channel-player-title">Canal</h2></div><a class="player-source" id="channel-open-external" href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">ABRIR EM NOVA ABA ↗</a></div>
+    <div class="iframe-wrap" id="channel-iframe-wrap"><div class="player-placeholder"><span class="spinner"></span><p>Preparando canal...</p></div></div>
+    <p class="player-note">Se a transmissão não carregar, pode estar indisponível no momento ou não permitir incorporação. Tente abrir em uma nova aba.</p>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

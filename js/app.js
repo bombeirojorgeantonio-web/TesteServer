@@ -4,6 +4,8 @@
   const settingsDialog = $("#settings-dialog");
   const detailsDialog = $("#details-dialog");
   const playerDialog = $("#player-dialog");
+  const channelPlayerDialog = $("#channel-player-dialog");
+  const channelState = { items: [], categories: [], activeCategory: "all", query: "" };
 
   function escapeHTML(value = "") {
     return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -172,6 +174,113 @@
       $("#search-results-section").scrollIntoView({behavior:"smooth"});
     } catch (error) { toast(error.message); }
   }
+
+  // TV ao vivo: lista e categorias são carregadas automaticamente da API pública.
+  const CHANNEL_API = "https://superflixapi.my/lista";
+  function asArray(payload) {
+    if (Array.isArray(payload)) return payload;
+    for (const key of ["channels", "canais", "items", "results", "data", "list", "lista"]) {
+      if (Array.isArray(payload?.[key])) return payload[key];
+    }
+    return [];
+  }
+  function firstValue(obj, keys) {
+    for (const key of keys) {
+      const value = obj?.[key];
+      if (typeof value === "string" && value.trim()) return value.trim();
+      if (typeof value === "number") return String(value);
+      if (value && typeof value === "object") {
+        const nested = firstValue(value, ["url", "src", "link", "name", "title", "label"]);
+        if (nested) return nested;
+      }
+    }
+    return "";
+  }
+  function channelName(item) { return firstValue(item, ["name", "title", "nome", "channel", "channel_name", "nome_canal", "label"]) || "Canal"; }
+  function channelCategories(item) {
+    const raw = item.categories || item.category || item.genres || item.genre || item.categoria || [];
+    return (Array.isArray(raw) ? raw : [raw]).map(x => typeof x === "object" ? firstValue(x,["name","title","label"]) : String(x)).filter(Boolean);
+  }
+  function channelLogo(item) { return firstValue(item, ["logo", "logo_url", "image", "image_url", "poster", "thumbnail", "icon", "img", "thumb"]); }
+  function channelPlayURL(item) {
+    const raw = firstValue(item, ["play_url", "player_url", "embed_url", "iframe_url", "stream_url", "play", "player", "embed", "iframe", "url", "link", "page_url", "href"]);
+    if (!raw) return "";
+    try { const parsed = new URL(raw, "https://superflixapi.my"); return parsed.protocol === "https:" ? parsed.href : ""; } catch { return ""; }
+  }
+  async function fetchChannelData(params) {
+    const url = new URL(CHANNEL_API);
+    Object.entries({...params, format:"json"}).forEach(([k,v]) => url.searchParams.set(k,v));
+    const response = await fetch(url.href, {headers:{Accept:"application/json"}});
+    if (!response.ok) throw new Error(`A API respondeu com HTTP ${response.status}.`);
+    const data = await response.json();
+    if (data?.error) throw new Error(data.message || data.error);
+    return data;
+  }
+  function renderChannelCategories() {
+    const node = $("#channel-categories");
+    const cats = channelState.categories;
+    node.innerHTML = `<button class="category-chip ${channelState.activeCategory === "all" ? "active" : ""}" data-category="all">Todos</button>` + cats.map(cat => {
+      const name = typeof cat === "string" ? cat : firstValue(cat,["name","title","label","category"]);
+      const slug = typeof cat === "object" ? firstValue(cat,["slug","id","value"]) || name : name;
+      return `<button class="category-chip ${String(channelState.activeCategory) === String(slug) ? "active" : ""}" data-category="${escapeHTML(slug)}">${escapeHTML(name)}</button>`;
+    }).join("");
+  }
+  function renderChannels() {
+    const query = channelState.query.toLocaleLowerCase("pt-BR");
+    const filtered = channelState.items.filter(item => {
+      const cats = channelCategories(item);
+      const matchesCategory = channelState.activeCategory === "all" || cats.some(c => c.toLocaleLowerCase("pt-BR") === String(channelState.activeCategory).toLocaleLowerCase("pt-BR"));
+      const haystack = `${channelName(item)} ${cats.join(" ")}`.toLocaleLowerCase("pt-BR");
+      return matchesCategory && haystack.includes(query);
+    });
+    const node = $("#channel-grid");
+    if (!filtered.length) { node.innerHTML = `<div class="empty-state">Nenhum canal encontrado para esse filtro.</div>`; return; }
+    node.innerHTML = filtered.map((item,index) => {
+      const name = channelName(item), logo = channelLogo(item), cats = channelCategories(item).join(" · ") || "Canal ao vivo";
+      const fallback = `<span class="channel-logo channel-logo-fallback">${escapeHTML(name.slice(0,1).toUpperCase())}</span>`;
+      let logoURL = ""; try { const parsed = new URL(logo,"https://superflixapi.my"); if (parsed.protocol === "https:") logoURL = parsed.href; } catch {}
+      const image = logoURL ? `<img class="channel-logo" loading="lazy" src="${escapeHTML(logoURL)}" alt="" onerror="this.outerHTML='${fallback.replace(/'/g,"&#39;")}'">` : fallback;
+      return `<button class="channel-card" type="button" data-channel-index="${channelState.items.indexOf(item)}">${image}<span class="channel-info"><span class="channel-name">${escapeHTML(name)}</span><span class="channel-meta">${escapeHTML(cats)}</span></span><span class="channel-play" aria-hidden="true">▶</span></button>`;
+    }).join("");
+  }
+  async function loadChannels() {
+    const node = $("#channel-grid");
+    node.innerHTML = `<div class="empty-state">Carregando canais do SuperFlixAPI...</div>`;
+    try {
+      const [channelPayload, categoryPayload] = await Promise.all([
+        fetchChannelData({category:"canais"}),
+        fetchChannelData({category:"channel_categories"}).catch(() => [])
+      ]);
+      channelState.items = asArray(channelPayload);
+      channelState.categories = asArray(categoryPayload);
+      if (!channelState.categories.length) {
+        channelState.categories = [...new Set(channelState.items.flatMap(channelCategories))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+      }
+      renderChannelCategories(); renderChannels();
+      if (!channelState.items.length) node.innerHTML = `<div class="empty-state">A API não retornou canais neste momento. <a href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Consultar lista no SuperFlix</a>.</div>`;
+    } catch (error) {
+      node.innerHTML = `<div class="empty-state">Não foi possível carregar a lista automaticamente: ${escapeHTML(error.message)}. Isso pode ocorrer se o navegador bloquear a consulta entre domínios (CORS). <a href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Abrir canais no SuperFlix</a>.</div>`;
+    }
+  }
+  function playChannel(item) {
+    const name = channelName(item), url = channelPlayURL(item);
+    $("#channel-player-title").textContent = name;
+    const wrap = $("#channel-iframe-wrap");
+    if (!url) {
+      wrap.innerHTML = `<div class="player-placeholder"><p>O serviço não forneceu um endereço de reprodução para este canal.</p><a class="text-button" href="https://superflixapi.my/canais" target="_blank" rel="noopener noreferrer">Abrir lista oficial de canais ↗</a></div>`;
+      $("#channel-open-external").href = "https://superflixapi.my/canais";
+    } else {
+      $("#channel-open-external").href = url;
+      wrap.innerHTML = "";
+      const iframe = document.createElement("iframe");
+      iframe.src = url; iframe.title = `Canal ${name}`; iframe.width = "100%"; iframe.height = "100%"; iframe.frameBorder = "0";
+      iframe.allow = "autoplay *; encrypted-media *; picture-in-picture *; fullscreen *; clipboard-write *; accelerometer *; gyroscope *; web-share *";
+      iframe.allowFullscreen = true; iframe.loading = "eager";
+      wrap.appendChild(iframe);
+    }
+    channelPlayerDialog.showModal();
+  }
+
   function initSettings() {
     $("#settings-open").onclick = () => { $("#tmdb-key").value = Store.getKey(); $("#settings-status").textContent = ""; settingsDialog.showModal(); };
     $("#settings-cancel").onclick = () => settingsDialog.close();
@@ -189,6 +298,9 @@
     $("#search-form").addEventListener("submit", e => { e.preventDefault(); search($("#search-input").value); });
     $("#clear-search").onclick = () => { $("#search-results-section").classList.add("hidden"); $("#search-input").value = ""; };
     $("#hero-explore").onclick = () => $("#filmes").scrollIntoView({behavior:"smooth"});
+    $("#channel-search-form").addEventListener("submit", e => { e.preventDefault(); channelState.query = $("#channel-search-input").value.trim(); renderChannels(); });
+    $("#channel-categories").addEventListener("click", e => { const btn=e.target.closest("[data-category]"); if (!btn) return; channelState.activeCategory=btn.dataset.category; renderChannelCategories(); renderChannels(); });
+    $("#channel-grid").addEventListener("click", e => { const btn=e.target.closest("[data-channel-index]"); if (!btn) return; const item=channelState.items[Number(btn.dataset.channelIndex)]; if (item) playChannel(item); });
     document.addEventListener("click", e => {
       const heroButton = e.target.closest("[data-hero]");
       if (heroButton) { state.heroIndex = Number(heroButton.dataset.hero); setHero(state.heroItems[state.heroIndex]); return; }
@@ -203,11 +315,12 @@
       if ((e.key === "Enter" || e.key === " ") && e.target.matches(".poster-card")) { e.preventDefault(); e.target.click(); }
     });
     playerDialog.addEventListener("close", () => { $("#iframe-wrap").innerHTML = ""; });
+    channelPlayerDialog.addEventListener("close", () => { $("#channel-iframe-wrap").innerHTML = ""; });
     detailsDialog.addEventListener("close", () => { $("#details-content").innerHTML = ""; });
   }
   function init() {
     TMDB.setKey(Store.getKey());
-    initSettings(); initEvents();
+    initSettings(); initEvents(); loadChannels();
     if (TMDB.hasKey()) loadHome();
     else setTimeout(() => { $("#settings-open").classList.add("attention"); }, 200);
   }
